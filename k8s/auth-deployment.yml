@@ -1,0 +1,60 @@
+# Deployment = Kubernetes ko batao ki auth service kaise chalani hai
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: auth-service        # is deployment ka naam
+spec:
+  replicas: 2               # 2 copies chalao — agar ek band ho toh doosra ready hai
+  selector:
+    matchLabels:
+      app: auth-service     # inhe dhundo jo auth-service label wale hain
+  template:
+    metadata:
+      labels:
+        app: auth-service   # har pod ko yeh label do
+    spec:
+      containers:
+      - name: auth-service
+        image: microservices-project-auth-service:latest
+        
+        imagePullPolicy: Never
+        # wahi image jo docker-compose ne banai thi
+        ports:
+        - containerPort: 3001
+
+        env:                # .env ki jagah yahan variables
+        - name: PORT
+          value: "3001"
+        - name: JWT_SECRET
+          value: "mySecretKey123"
+
+        # Liveness Probe — check karo container zinda hai?
+        # Agar nahi → automatically restart karo
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 3001
+          initialDelaySeconds: 10   # 10 sec baad check shuru karo
+          periodSeconds: 5          # har 5 sec mein check karo
+
+        # Readiness Probe — check karo traffic lene ke liye ready hai?
+        # Nahi ready → traffic mat bhejo
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 3001
+          initialDelaySeconds: 5
+          periodSeconds: 3
+
+---
+# Service = auth-service ka address fix karo cluster mein
+apiVersion: v1
+kind: Service
+metadata:
+  name: auth-service
+spec:
+  selector:
+    app: auth-service       # inhe connect karo
+  ports:
+  - port: 3001
+    targetPort: 3001

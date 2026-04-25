@@ -1,0 +1,85 @@
+# docker-compose = ek command se saari services start karo
+# Bina iske teenon ko alag alag start karna padta
+
+version: '3.8'
+
+services:
+
+  # ─── AUTH SERVICE ───────────────────────────
+  auth-service:
+    build: ./auth-service
+    # ./auth-service folder mein Dockerfile dhundo aur build karo
+
+    container_name: auth-service
+    # container ka naam
+
+    ports:
+      - "4001:3001"
+    # "bahar:andar" — tumhara computer:container
+    # localhost:3001 → container ka port 3001
+
+    environment:
+      - PORT=3001
+      - JWT_SECRET=mySecretKey123
+    # .env ki jagah yahan values do
+    # Docker mein .env file nahi hoti isliye
+
+    networks:
+      - microservices-network
+    # saari services ek hi network par hongi
+    # taaki ek doosre se baat kar sakein
+
+
+  # ─── USER SERVICE ───────────────────────────
+  user-service:
+    build: ./user-service
+
+    container_name: user-service
+
+    ports:
+      - "4002:3002"
+
+    environment:
+      - PORT=3002
+      - AUTH_SERVICE_URL=http://auth-service:3001
+      # IMPORTANT: localhost nahi — auth-service likhna hai
+      # Docker network mein container ka naam hi address hota hai!
+
+    networks:
+      - microservices-network
+
+    depends_on:
+      - auth-service
+    # pehle auth-service start ho, phir yeh start ho
+
+
+  # ─── API GATEWAY ────────────────────────────
+  api-gateway:
+    build: ./api-gateway
+
+    container_name: api-gateway
+
+    ports:
+      - "4000:3000"
+
+    environment:
+      - PORT=3000
+      - AUTH_SERVICE_URL=http://auth-service:3001
+      - USER_SERVICE_URL=http://user-service:3002
+      # Container names use karo — localhost nahi!
+
+    networks:
+      - microservices-network
+
+    depends_on:
+      - auth-service
+      - user-service
+    # pehle dono services ready hon
+
+
+# ─── NETWORK DEFINE KARO ──────────────────────
+networks:
+  microservices-network:
+    driver: bridge
+    # bridge = saari containers ek private network par
+    # aapas mein baat kar sakti hain
